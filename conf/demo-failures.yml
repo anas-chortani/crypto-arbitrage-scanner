@@ -1,0 +1,28 @@
+# Error-recovery demo: offline simulation with 25 % injected request failures.
+# Shows retries being recorded, degraded exchanges and the circuit breaker
+# pausing and re-enabling venues. Run: arb-scanner scan --config conf/demo-failures.yml --cycles 60
+
+mode: simulated
+symbols: [BTC/USDT, ETH/USDT]
+exchanges:
+  - name: binance
+  - name: bybit
+  - name: okx
+  - name: kraken
+    taker_fee: 0.0026
+  - name: kucoin
+scan:
+  interval_seconds: 0.5
+  depth: 20
+analysis:
+  min_net_bps: 2
+network:
+  circuit_breaker_failures: 2
+  circuit_breaker_cooldown_cycles: 4
+output:
+  directory: data/demo-failures
+simulation:
+  seed: 7
+  base_prices: {BTC/USDT: 65000, ETH/USDT: 3200}
+  dislocation_probability: 0.03
+  failure_rate: 0.25

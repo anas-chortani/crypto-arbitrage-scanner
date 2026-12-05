@@ -1,13 +1,11 @@
-from utils.data_types import *
-from perp_hedger import Hedger
-from logger import setupLoggers
-from utils.config_loader import load_config_sync
+"""Backwards-compatible entry point: ``python main.py scan`` == ``arb-scanner scan``."""
 
-info_logger, error_logger = setupLoggers()
+import sys
+from pathlib import Path
 
-config = load_config_sync()
-bot = Hedger(config)
-try:
-    bot.run()
-except Exception as e:
-    error_logger.error(f"error: {e}")
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+
+from arb_scanner.cli import main
+
+if __name__ == "__main__":
+    sys.exit(main())
