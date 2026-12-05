@@ -82,6 +82,7 @@ def build_report(scanner: Scanner, stats: RunStats) -> dict[str, Any]:
         "first_cycle_ms": stats.first_ms,
         "last_cycle_ms": stats.last_ms,
         "avg_cycle_ms": round(statistics.fmean(durations), 1) if durations else None,
+        "median_cycle_ms": round(statistics.median(durations), 1) if durations else None,
         "p95_cycle_ms": round(p95, 1) if p95 is not None else None,
         "order_books_fetched": stats.books,
         "fetch_errors": stats.errors,
@@ -118,14 +119,14 @@ def render_report(report: dict[str, Any]) -> str:
     lines = [
         "=" * 78,
         f" RUN REPORT  mode={report['mode']}  cycles={report['cycles']}  "
-        f"avg cycle={report['avg_cycle_ms']} ms  p95={report['p95_cycle_ms']} ms",
+        f"median cycle={report['median_cycle_ms']} ms  p95={report['p95_cycle_ms']} ms",
         "=" * 78,
         f" Exchanges         : {', '.join(report['exchanges'])}",
         f" Symbols           : {', '.join(report['symbols'])}",
         f" Order books       : {report['order_books_fetched']} fetched, {report['fetch_errors']} errors",
         f" Routes monitored  : {report['routes_monitored']}",
         f" Opportunities     : {report['opportunity_snapshots']} snapshots in "
-        f"{report['opportunity_episodes']} episodes (median {report['median_episode_cycles']} cycles)",
+        f"{report['opportunity_episodes']} episodes (median {report['median_episode_cycles'] or 'n/a'} cycles)",
         f" Peak profit sum   : {report['theoretical_peak_profit_sum']} (theoretical)",
         "",
     ]

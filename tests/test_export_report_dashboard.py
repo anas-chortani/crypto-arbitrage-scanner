@@ -50,6 +50,7 @@ def test_report_with_opportunities(tmp_path, make_config):
     s.run(cycles=4, interval=0)
     report = build_report(s, stats)
     assert report["cycles"] == 4 and report["order_books_fetched"] == 8
+    assert report["median_cycle_ms"] is not None
     assert report["opportunity_snapshots"] == 4 and report["opportunity_episodes"] == 1
     assert report["median_episode_cycles"] == 4
     assert report["top_routes"][0]["route"] == "BTC/USDT binance->bybit"
