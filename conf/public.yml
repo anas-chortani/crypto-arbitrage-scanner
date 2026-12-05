@@ -1,0 +1,59 @@
+# REAL PUBLIC MARKET DATA (read-only, no API keys).
+# Fees default to each exchange's published base-tier taker fee from ccxt market
+# metadata; set taker_fee per exchange to model your own fee tier.
+
+mode: public
+
+symbols:
+  - BTC/USDT
+  - ETH/USDT
+  - SOL/USDT
+
+exchanges:
+  - name: binance
+  - name: bybit
+  - name: okx
+  - name: kraken
+  - name: kucoin
+
+scan:
+  interval_seconds: 5
+  depth: 20
+  max_book_age_ms: 10000
+  max_workers: 15
+
+analysis:
+  min_net_bps: 0
+  max_notional_quote: 10000
+  min_notional_quote: 10
+  fixed_cost_quote: 0
+  max_skew_ms: 3000
+
+network:
+  timeout_ms: 10000
+  max_retries: 2
+  backoff_base_seconds: 0.5
+  backoff_max_seconds: 4
+  circuit_breaker_failures: 3
+  circuit_breaker_cooldown_cycles: 6
+
+alerts:
+  enabled: true
+  min_net_bps: 5
+  cooldown_seconds: 300
+  webhook_url_env: ARB_WEBHOOK_URL
+  webhook_format: generic
+
+output:
+  directory: data/public
+  opportunities_csv: true
+  scan_log_jsonl: true
+
+logging:
+  directory: logs
+  level: INFO
+
+dashboard:
+  host: 127.0.0.1
+  port: 8000
+  history_points: 300

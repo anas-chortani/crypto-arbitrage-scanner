@@ -1,0 +1,72 @@
+# Default configuration: OFFLINE SIMULATION (no network, deterministic).
+# For real public market data use conf/public.yml.
+# Every key is validated; unknown keys are rejected. No credentials belong here.
+
+mode: simulated            # simulated | public
+
+symbols:
+  - BTC/USDT
+  - ETH/USDT
+
+exchanges:                 # at least two; taker_fee (fraction) overrides exchange metadata
+  - name: binance
+  - name: bybit
+  - name: okx
+  - name: kraken
+    taker_fee: 0.0026
+  - name: kucoin
+
+scan:
+  interval_seconds: 1.0
+  depth: 20                # order book levels per side
+  max_book_age_ms: 5000    # older snapshots are ignored
+  max_workers: 8
+
+analysis:
+  min_net_bps: 2           # report only opportunities with at least this net edge
+  max_notional_quote: 10000
+  min_notional_quote: 10
+  fixed_cost_quote: 0      # per-opportunity cost, e.g. amortised rebalancing
+  max_skew_ms: 2000        # max timestamp gap between the two books of a route
+
+network:
+  timeout_ms: 10000
+  max_retries: 3
+  backoff_base_seconds: 0.5
+  backoff_max_seconds: 8
+  circuit_breaker_failures: 3
+  circuit_breaker_cooldown_cycles: 5
+
+alerts:
+  enabled: true
+  min_net_bps: 10
+  cooldown_seconds: 60
+  webhook_url_env: ARB_WEBHOOK_URL   # name of the env var holding the URL (see .env.example)
+  webhook_format: generic            # generic | slack | discord
+
+output:
+  directory: data
+  opportunities_csv: true
+  scan_log_jsonl: true
+
+logging:
+  directory: logs
+  level: INFO
+  console: false
+
+simulation:
+  seed: 42
+  base_prices:
+    BTC/USDT: 65000
+    ETH/USDT: 3200
+  volatility_bps: 8
+  spread_bps: 1
+  dislocation_probability: 0.03
+  dislocation_bps: [15, 60]
+  failure_rate: 0.02
+  taker_fee: 0.001
+
+dashboard:
+  host: 127.0.0.1
+  port: 8000
+  history_points: 300

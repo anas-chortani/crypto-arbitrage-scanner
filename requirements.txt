@@ -1,0 +1,8 @@
+# Runtime dependencies (mirrors pyproject.toml). Install with: pip install -e .
+ccxt>=4.4
+pyyaml>=6.0
+pydantic>=2.7
+fastapi>=0.110
+uvicorn>=0.29
+requests>=2.31
+python-dotenv>=1.0
