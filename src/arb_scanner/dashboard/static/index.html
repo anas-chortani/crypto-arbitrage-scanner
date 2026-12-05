@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crypto Arbitrage Scanner</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --surface-2: #222222;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #338ced;
+    --neutral: #383838;
+    --pos: #338ced;
+    --neg: #eb6263;
+    --good: #0aac23;
+    --warning: #fbb315;
+    --critical: #dc3c3d;
+    --success-text: #53c556;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text-primary); font-size: 14px; }
+  main { max-width: 1440px; margin: 0 auto; padding: 24px 28px 32px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  .subtitle { color: var(--text-secondary); margin: 0; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .badge { border: 1px solid var(--border); background: var(--surface-1); border-radius: 999px; padding: 5px 12px;
+           color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
+  .badge strong { color: var(--text-primary); font-weight: 600; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .filters { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; color: var(--text-secondary); }
+  .seg { display: inline-flex; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+  .seg button { background: none; border: 0; color: var(--text-secondary); padding: 6px 14px; border-radius: 6px;
+                font: inherit; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+  .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .tile .label { color: var(--text-secondary); font-size: 12px; margin-bottom: 6px; }
+  .tile .value { font-size: 26px; font-weight: 600; }
+  .tile .note { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+  .grid2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+  .card h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+  .card .sub { color: var(--text-secondary); font-size: 12px; margin: 0 0 12px; }
+  svg text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--text-secondary); font-weight: 500; font-size: 12px; padding: 6px 8px;
+       border-bottom: 1px solid var(--grid); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  td.num, th.num { text-align: right; }
+  .pos { color: var(--success-text); }
+  .muted { color: var(--text-secondary); }
+  .new { font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; margin-left: 6px; color: var(--text-primary); }
+  .heat { display: grid; gap: 2px; }
+  .heat .cell { height: 44px; border-radius: 4px; display: flex; align-items: center; justify-content: center;
+                font-variant-numeric: tabular-nums; font-size: 13px; color: #ffffff; cursor: default; }
+  .heat .diag { background: transparent; border: 1px dashed var(--grid); color: var(--text-secondary); }
+  .heat .hdr { color: var(--text-secondary); font-size: 12px; display: flex; align-items: center; justify-content: center; }
+  .heat .rowhdr { justify-content: flex-end; padding-right: 8px; }
+  .legend { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12px; margin-top: 12px; }
+  .ramp { height: 8px; width: 180px; border-radius: 4px;
+          background: linear-gradient(90deg, var(--neg), var(--neutral), var(--pos)); }
+  #tooltip { position: fixed; pointer-events: none; background: #2a2a2a; border: 1px solid var(--border);
+             border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5; display: none; z-index: 10;
+             box-shadow: 0 6px 20px rgba(0,0,0,.4); max-width: 320px; }
+  footer { color: var(--text-secondary); font-size: 12px; margin-top: 8px; }
+  .empty { color: var(--text-secondary); padding: 18px 8px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Crypto Arbitrage Scanner</h1>
+      <p class="subtitle">Cross-exchange spread monitor &middot; fee- and order-book-depth-aware &middot; read-only</p>
+    </div>
+    <div class="badges">
+      <span class="badge" id="mode-badge">mode: &ndash;</span>
+      <span class="badge"><span class="dot" style="background:var(--good)"></span><strong>Read-only</strong> &middot; no orders</span>
+      <span class="badge" id="cycle-badge">cycle &ndash;</span>
+      <span class="badge" id="updated-badge">updated &ndash;</span>
+    </div>
+  </header>
+
+  <div class="filters">
+    <span>Symbol</span>
+    <div class="seg" id="symbol-filter" role="group" aria-label="Symbol"></div>
+  </div>
+
+  <section class="tiles" id="tiles"></section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2 id="chart-title">Best route net edge</h2>
+      <p class="sub">Best top-of-book edge across all routes after both taker fees, per scan cycle (bps). Above the
+        threshold line, a depth-checked opportunity is reported.</p>
+      <div id="chart"></div>
+    </div>
+    <div class="card">
+      <h2>Route matrix &middot; net edge after fees</h2>
+      <p class="sub">Buy on the row exchange, sell on the column exchange. Latest cycle, top of book, bps.</p>
+      <div id="heat" class="heat"></div>
+      <div class="legend"><span>&minus;40 bps or less</span><div class="ramp"></div><span>+40 bps or more</span></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Opportunities this cycle</h2>
+      <p class="sub">Sized by walking both order books, capped at <span id="cap">&ndash;</span>, rounded to lot size. Theoretical.</p>
+      <div id="opps"></div>
+    </div>
+    <div class="card">
+      <h2>Exchange health</h2>
+      <p class="sub">Request success rate, latency and circuit-breaker state.</p>
+      <div id="health"></div>
+    </div>
+  </section>
+
+  <footer id="footer">Figures are theoretical, computed from order book snapshots after taker fees; they are not
+    realised trading results. The scanner never places orders.</footer>
+</main>
+<div id="tooltip" role="tooltip"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const tooltip = $("tooltip");
+let state = null;
+let symbol = null;
+
+const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? "–" : Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const compact = (v) => v === null || v === undefined ? "–" : Number(v).toLocaleString("en-US", { notation: v >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 });
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function showTip(evt, html) {
+  tooltip.innerHTML = html;
+  tooltip.style.display = "block";
+  const pad = 14, w = tooltip.offsetWidth, h = tooltip.offsetHeight;
+  let x = evt.clientX + pad, y = evt.clientY + pad;
+  if (x + w > window.innerWidth - 8) x = evt.clientX - w - pad;
+  if (y + h > window.innerHeight - 8) y = evt.clientY - h - pad;
+  tooltip.style.left = x + "px"; tooltip.style.top = y + "px";
+}
+const hideTip = () => { tooltip.style.display = "none"; };
+
+function mix(a, b, t) {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return "rgb(" + pa.map((x, i) => Math.round(x + (pb[i] - x) * t)).join(",") + ")";
+}
+function heatColor(bps) {
+  const t = Math.min(1, Math.abs(bps) / 40);
+  return bps >= 0 ? mix("#383838", "#338ced", t) : mix("#383838", "#eb6263", t);
+}
+
+function renderHeader(s) {
+  const live = s.mode === "public";
+  $("mode-badge").innerHTML = `<span class="dot" style="background:${live ? "var(--series-1)" : "var(--warning)"}"></span>` +
+    `<strong>${live ? "Live public market data" : "Simulated market data"}</strong>`;
+  $("cycle-badge").innerHTML = `cycle <strong>${s.cycle}</strong>`;
+  $("updated-badge").innerHTML = `updated <strong>${s.updated_ms ? new Date(s.updated_ms).toLocaleTimeString() : "–"}</strong>`;
+  $("cap").textContent = s.max_notional_quote ? compact(s.max_notional_quote) + " " + (symbol || "").split("/")[1] : "no cap";
+}
+
+function renderFilter(s) {
+  const box = $("symbol-filter");
+  if (!symbol || !s.symbols.includes(symbol)) symbol = s.symbols[0];
+  if (box.dataset.symbols !== s.symbols.join()) {
+    box.dataset.symbols = s.symbols.join();
+    box.innerHTML = s.symbols.map((x) => `<button type="button" data-s="${esc(x)}">${esc(x)}</button>`).join("");
+    box.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { symbol = b.dataset.s; render(); }));
+  }
+  box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === symbol)));
+}
+
+function renderTiles(s) {
+  const k = s.kpis;
+  const tiles = [
+    ["Scan cycles", compact(s.cycle), `${fmt(s.uptime_s / 60, 1)} min uptime`],
+    ["Order books per cycle", k.books, `${s.exchanges.length} exchanges × ${s.symbols.length} symbols`],
+    ["Routes monitored", k.routes, "directed buy→sell pairs"],
+    ["Open opportunities", k.open_opportunities, `min ${fmt(s.min_net_bps, 0)} bps net`],
+    ["Opportunity episodes", compact(k.episodes), `${compact(k.total_opportunity_snapshots)} snapshots`],
+    ["Avg cycle time", k.avg_cycle_ms === null ? "–" : fmt(k.avg_cycle_ms, 0) + " ms", "fetch + analysis"],
+  ];
+  $("tiles").innerHTML = tiles.map(([l, v, n]) =>
+    `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join("");
+}
+
+function renderChart(s) {
+  const el = $("chart");
+  $("chart-title").textContent = `Best route net edge · ${symbol}`;
+  const pts = s.history.map((h) => ({ c: h.cycle, ts: h.ts, v: h.best_by_symbol ? h.best_by_symbol[symbol] : null,
+                                       r: h.best_route_by_symbol ? h.best_route_by_symbol[symbol] : null }))
+                       .filter((p) => p.v !== null && p.v !== undefined);
+  const W = Math.max(320, el.clientWidth), H = 280, m = { l: 44, r: 16, t: 12, b: 28 };
+  if (pts.length < 2) { el.innerHTML = `<div class="empty">Collecting data…</div>`; return; }
+  const thr = s.min_net_bps ?? 0;
+  let lo = Math.min(thr, 0, ...pts.map((p) => p.v)), hi = Math.max(thr, 0, ...pts.map((p) => p.v));
+  const step = (hi - lo) > 60 ? 20 : (hi - lo) > 24 ? 10 : 5;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const x = (i) => m.l + (i / (pts.length - 1)) * (W - m.l - m.r);
+  const y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Best route net edge per cycle for ${esc(symbol)}">`;
+  for (let v = lo; v <= hi + 1e-9; v += step) {
+    svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "var(--axis)" : "var(--grid)"}" stroke-width="1"/>`;
+    svg += `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  }
+  svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(thr)}" y2="${y(thr)}" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="0"/>`;
+  svg += `<text x="${W - m.r}" y="${y(thr) - 6}" text-anchor="end">threshold ${fmt(thr, 0)} bps</text>`;
+  const ticks = 6;
+  for (let i = 0; i < ticks; i++) {
+    const idx = Math.round(i * (pts.length - 1) / (ticks - 1));
+    svg += `<text x="${x(idx)}" y="${H - 8}" text-anchor="middle">#${pts[idx].c}</text>`;
+  }
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+  const area = d + `L${x(pts.length - 1).toFixed(1)},${y(lo)}L${x(0).toFixed(1)},${y(lo)}Z`;
+  svg += `<path d="${area}" fill="var(--series-1)" fill-opacity="0.10"/>`;
+  svg += `<path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const last = pts[pts.length - 1];
+  svg += `<circle cx="${x(pts.length - 1)}" cy="${y(last.v)}" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  svg += `<g id="xh" style="display:none"><line id="xh-line" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" stroke-width="1"/>` +
+         `<circle id="xh-dot" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>`;
+  svg += `<rect id="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/></svg>`;
+  el.innerHTML = svg;
+  const hit = el.querySelector("#hit"), xh = el.querySelector("#xh");
+  hit.addEventListener("mousemove", (evt) => {
+    const r = hit.getBoundingClientRect();
+    const i = Math.max(0, Math.min(pts.length - 1, Math.round((evt.clientX - r.left) / r.width * (pts.length - 1))));
+    const p = pts[i];
+    xh.style.display = "";
+    el.querySelector("#xh-line").setAttribute("x1", x(i)); el.querySelector("#xh-line").setAttribute("x2", x(i));
+    el.querySelector("#xh-dot").setAttribute("cx", x(i)); el.querySelector("#xh-dot").setAttribute("cy", y(p.v));
+    showTip(evt, `<strong>Cycle ${p.c}</strong> · ${new Date(p.ts).toLocaleTimeString()}<br>` +
+      `Best net edge: <strong>${fmt(p.v, 2)} bps</strong><br><span class="muted">${esc(p.r || "")}</span>`);
+  });
+  hit.addEventListener("mouseleave", () => { xh.style.display = "none"; hideTip(); });
+}
+
+function renderHeat(s) {
+  const el = $("heat"), mtx = s.matrix[symbol];
+  if (!mtx) { el.innerHTML = `<div class="empty">Waiting for order books…</div>`; return; }
+  const ex = mtx.exchanges, cell = {};
+  mtx.cells.forEach((c) => { cell[c.buy + ">" + c.sell] = c; });
+  el.style.gridTemplateColumns = `84px repeat(${ex.length}, 1fr)`;
+  let html = `<div class="hdr rowhdr">buy ↓ sell →</div>` + ex.map((e) => `<div class="hdr">${esc(e)}</div>`).join("");
+  ex.forEach((b) => {
+    html += `<div class="hdr rowhdr">${esc(b)}</div>`;
+    ex.forEach((sv) => {
+      if (b === sv) { html += `<div class="cell diag">–</div>`; return; }
+      const c = cell[b + ">" + sv];
+      if (!c) { html += `<div class="cell diag">n/a</div>`; return; }
+      html += `<div class="cell" data-k="${esc(b + ">" + sv)}" style="background:${heatColor(c.net_bps)}">${fmt(c.net_bps, 1)}</div>`;
+    });
+  });
+  el.innerHTML = html;
+  el.querySelectorAll(".cell[data-k]").forEach((node) => {
+    const c = cell[node.dataset.k];
+    node.addEventListener("mousemove", (evt) => showTip(evt,
+      `<strong>Buy ${esc(c.buy)} → sell ${esc(c.sell)}</strong><br>Ask on ${esc(c.buy)}: ${esc(c.ask)}<br>` +
+      `Bid on ${esc(c.sell)}: ${esc(c.bid)}<br>Gross: ${fmt(c.gross_bps, 2)} bps · Net after fees: <strong>${fmt(c.net_bps, 2)} bps</strong>`));
+    node.addEventListener("mouseleave", hideTip);
+  });
+}
+
+function renderOpps(s) {
+  const rows = s.opportunities.filter((o) => o.symbol === symbol);
+  if (!rows.length) {
+    $("opps").innerHTML = `<div class="empty">No route clears ${fmt(s.min_net_bps, 0)} bps after fees and depth for ${esc(symbol)} this cycle.</div>`;
+    return;
+  }
+  const newRoutes = new Set(s.recent.filter((r) => r.cycle === s.cycle).map((r) => r.route));
+  const q = symbol.split("/")[1];
+  $("opps").innerHTML = `<table><thead><tr><th>Buy → sell</th><th class="num">Qty</th><th class="num">Buy VWAP</th>` +
+    `<th class="num">Sell VWAP</th><th class="num">Net bps</th><th class="num">Net ${esc(q)}</th></tr></thead><tbody>` +
+    rows.slice(0, 8).map((o) => `<tr><td>${esc(o.buy_exchange)} → ${esc(o.sell_exchange)}${newRoutes.has(o.route) ? '<span class="new">new</span>' : ""}</td>` +
+      `<td class="num">${fmt(o.quantity, 4)}</td><td class="num">${fmt(o.buy_vwap, 2)}</td><td class="num">${fmt(o.sell_vwap, 2)}</td>` +
+      `<td class="num">${fmt(o.net_bps, 1)}</td><td class="num pos">+${fmt(o.net_profit, 2)}</td></tr>`).join("") + `</tbody></table>`;
+}
+
+function renderHealth(s) {
+  const icon = { ok: ["var(--good)", "✓", "OK"], degraded: ["var(--warning)", "!", "Degraded"], paused: ["var(--critical)", "⏸", "Paused"] };
+  $("health").innerHTML = `<table><thead><tr><th>Exchange</th><th>Status</th><th class="num">Success</th>` +
+    `<th class="num">Avg latency</th><th class="num">Breaker trips</th></tr></thead><tbody>` +
+    s.health.map((h) => {
+      const [c, i, l] = icon[h.status] || icon.ok;
+      return `<tr><td>${esc(h.exchange)}</td><td><span class="dot" style="background:${c}"></span>${i} ${l}</td>` +
+        `<td class="num">${fmt(h.success_rate * 100, 1)}%</td><td class="num">${h.avg_latency_ms === null ? "–" : h.avg_latency_ms < 1 ? "<1 ms" : fmt(h.avg_latency_ms, 0) + " ms"}</td>` +
+        `<td class="num">${h.breaker_trips}</td></tr>`;
+    }).join("") + `</tbody></table>`;
+}
+
+function render() {
+  if (!state) return;
+  renderFilter(state); renderHeader(state); renderTiles(state);
+  renderChart(state); renderHeat(state); renderOpps(state); renderHealth(state);
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    if (r.ok) { state = await r.json(); render(); }
+  } catch (e) { /* server restarting; keep last view */ }
+}
+window.addEventListener("resize", render);
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>
