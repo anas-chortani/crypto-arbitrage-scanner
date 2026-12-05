@@ -201,12 +201,13 @@ function renderChart(s) {
   const pts = s.history.map((h) => ({ c: h.cycle, ts: h.ts, v: h.best_by_symbol ? h.best_by_symbol[symbol] : null,
                                        r: h.best_route_by_symbol ? h.best_route_by_symbol[symbol] : null }))
                        .filter((p) => p.v !== null && p.v !== undefined);
-  const W = Math.max(320, el.clientWidth), H = 280, m = { l: 44, r: 16, t: 12, b: 28 };
+  const W = Math.max(320, el.clientWidth), H = 280, m = { l: 44, r: 16, t: 22, b: 28 };
   if (pts.length < 2) { el.innerHTML = `<div class="empty">Collecting data…</div>`; return; }
   const thr = s.min_net_bps ?? 0;
   let lo = Math.min(thr, 0, ...pts.map((p) => p.v)), hi = Math.max(thr, 0, ...pts.map((p) => p.v));
   const step = (hi - lo) > 60 ? 20 : (hi - lo) > 24 ? 10 : 5;
   lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  if (hi - thr < step / 2) hi += step;  // headroom for the threshold label
   const x = (i) => m.l + (i / (pts.length - 1)) * (W - m.l - m.r);
   const y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
   let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Best route net edge per cycle for ${esc(symbol)}">`;
@@ -274,7 +275,11 @@ function renderHeat(s) {
 function renderOpps(s) {
   const rows = s.opportunities.filter((o) => o.symbol === symbol);
   if (!rows.length) {
-    $("opps").innerHTML = `<div class="empty">No route clears ${fmt(s.min_net_bps, 0)} bps after fees and depth for ${esc(symbol)} this cycle.</div>`;
+    const cells = ((s.matrix[symbol] || {}).cells || []).slice().sort((a, b) => b.net_bps - a.net_bps).slice(0, 4);
+    $("opps").innerHTML = `<div class="empty" style="padding:4px 8px 12px">No route clears ${fmt(s.min_net_bps, 0)} bps after fees and depth for ${esc(symbol)} this cycle. Closest routes:</div>` +
+      (cells.length ? `<table><thead><tr><th>Buy → sell</th><th class="num">Ask</th><th class="num">Bid</th><th class="num">Gross bps</th><th class="num">Net bps</th></tr></thead><tbody>` +
+      cells.map((c) => `<tr><td>${esc(c.buy)} → ${esc(c.sell)}</td><td class="num">${esc(c.ask)}</td><td class="num">${esc(c.bid)}</td>` +
+        `<td class="num">${fmt(c.gross_bps, 1)}</td><td class="num">${fmt(c.net_bps, 1)}</td></tr>`).join("") + `</tbody></table>` : "");
     return;
   }
   const newRoutes = new Set(s.recent.filter((r) => r.cycle === s.cycle).map((r) => r.route));
